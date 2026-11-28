@@ -5,9 +5,9 @@ import Link from 'next/link';
 import { fileToBase64 } from '@/lib/fileToBase64';
 import { useLocale } from '@/lib/useLocale';
 
-type Business = { id: string; name: string; isApproved: boolean };
+type Business = { id: string; name: string; isApproved: boolean; bundle?: { maxImages: number } };
 type Status = {
-  id: string; imageUrl: string; price: number; currency: string; description: string; createdAt: string; expiresAt: string;
+  id: string; imageUrl: string; images?: Array<{id:string;imageUrl:string;sortOrder:number}>; price: number; currency: string; description: string; createdAt: string; expiresAt: string;
   business: { id: string; name: string; logo?: string | null; phone?: string | null; whatsapp?: string | null; isVerified: boolean };
 };
 
@@ -21,38 +21,43 @@ export default function RafikiStatusFeed({ ownerMode = false }: { ownerMode?: bo
   const [businessId, setBusinessId] = useState('');
   const [price, setPrice] = useState('');
   const [description, setDescription] = useState('');
-  const [image, setImage] = useState('');
-  const [imageName, setImageName] = useState('');
+  const [images, setImages] = useState<string[]>([]);
+  const [imageNames, setImageNames] = useState<string[]>([]);
+  const [search,setSearch]=useState('');
+  const [imageIndexes,setImageIndexes]=useState<Record<string,number>>({});
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
-      const response = await fetch(`/api/rafiki-statuses${ownerMode ? '?mine=true&limit=100' : ''}`, { cache: 'no-store' });
+      const params=new URLSearchParams();if(ownerMode){params.set('mine','true');params.set('limit','100')}if(search.trim())params.set('search',search.trim());
+      const response = await fetch(`/api/rafiki-statuses${params.size?`?${params}`:''}`, { cache: 'no-store' });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'Could not load statuses.');
       setStatuses(payload.statuses || []); setBusinesses(payload.businesses || []);
-      if (!businessId && payload.businesses?.length === 1) setBusinessId(payload.businesses[0].id);
+      if (payload.businesses?.length === 1) setBusinessId((current)=>current||payload.businesses[0].id);
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not load statuses.'); }
     finally { setLoading(false); }
-  }, [businessId, ownerMode]);
+  }, [ownerMode,search]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { const timer=window.setTimeout(()=>void load(),300);return()=>window.clearTimeout(timer); }, [load]);
   const approvedBusinesses = useMemo(() => businesses.filter((item) => item.isApproved), [businesses]);
+  const selectedBusiness=businesses.find(item=>item.id===businessId);const maxImages=Math.max(1,selectedBusiness?.bundle?.maxImages||1);
 
-  async function selectPhoto(file?: File) {
-    if (!file) return;
-    if (!file.type.startsWith('image/')) { setError(sw ? 'Chagua faili la picha.' : 'Choose an image file.'); return; }
-    if (file.size > 8 * 1024 * 1024) { setError(sw ? 'Picha isizidi MB 8.' : 'The photo must not exceed 8 MB.'); return; }
-    setImage(await fileToBase64(file)); setImageName(file.name); setError('');
+  async function selectPhotos(files:FileList|null) {
+    if (!files?.length) return;const chosen=Array.from(files);
+    if(chosen.some(file=>!file.type.startsWith('image/'))){setError(sw?'Chagua mafaili ya picha pekee.':'Choose image files only.');return}
+    if(chosen.some(file=>file.size>8*1024*1024)){setError(sw?'Kila picha isizidi MB 8.':'Each photo must not exceed 8 MB.');return}
+    if(images.length+chosen.length>maxImages){setError(sw?`Kifurushi chako kinaruhusu picha ${maxImages} pekee.`:`Your bundle allows up to ${maxImages} photos.`);return}
+    setImages(current=>[...current,...await Promise.all(chosen.map(fileToBase64))]);setImageNames(current=>[...current,...chosen.map(file=>file.name)]);setError('');
   }
 
   async function publish(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
     try {
-      const response = await fetch('/api/rafiki-statuses', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ businessId, price, description, image }) });
+      const response = await fetch('/api/rafiki-statuses', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ businessId, price, description, images }) });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'Could not publish status.');
-      setStatuses((items) => [payload, ...items]); setPrice(''); setDescription(''); setImage(''); setImageName('');
+      setStatuses((items) => [payload, ...items]); setPrice(''); setDescription(''); setImages([]); setImageNames([]);
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not publish status.'); }
     finally { setBusy(false); }
   }

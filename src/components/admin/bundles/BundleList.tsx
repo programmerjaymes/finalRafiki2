@@ -360,7 +360,7 @@ const BundleList = () => {
                   <span className="text-sm">{bundle.advancedAnalytics ? 'Advanced Analytics' : 'Basic Analytics'}</span>
                     </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium">Max Images:</span>
+                  <span className="text-sm font-medium">Max listing/status photos:</span>
                   <span className="text-sm">{bundle.maxImages}</span>
                     </div>
                   </div>
@@ -463,7 +463,7 @@ const BundleList = () => {
             </div>
             
             <div className="col-span-1">
-              <Label>Max Images</Label>
+              <Label>Maximum photos per business listing or Rafiki Status</Label>
               <Input 
                 type="number" 
                 name="maxImages" 
@@ -595,7 +595,7 @@ const BundleList = () => {
             </div>
             
             <div className="col-span-1">
-              <Label>Max Images</Label>
+              <Label>Maximum photos per business listing or Rafiki Status</Label>
               <Input 
                 type="number" 
                 name="maxImages" 

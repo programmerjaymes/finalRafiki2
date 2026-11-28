@@ -236,11 +236,24 @@ model RafikiStatus {
   expiresAt   DateTime
   business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
   author      User     @relation("RafikiStatusAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  images      RafikiStatusImage[]
 
   @@index([expiresAt, createdAt])
   @@index([businessId, createdAt])
   @@index([authorId])
   @@map("rafiki_statuses")
+}
+
+model RafikiStatusImage {
+  id        String       @id @default(cuid())
+  statusId  String
+  imageUrl  String
+  sortOrder Int          @default(0)
+  createdAt DateTime     @default(now())
+  status    RafikiStatus @relation(fields: [statusId], references: [id], onDelete: Cascade)
+
+  @@index([statusId, sortOrder])
+  @@map("rafiki_status_images")
 }
 
 model BusinessRegistration {
