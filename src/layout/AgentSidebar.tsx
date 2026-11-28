@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useSidebar } from "../context/SidebarContext";
 import { GridIcon } from "../icons/index";
-import { FaBuilding, FaChartLine, FaClipboardList, FaInfoCircle, FaPlus, FaShieldAlt } from "react-icons/fa";
+import { FaBuilding, FaCamera, FaChartLine, FaClipboardList, FaInfoCircle, FaPlus, FaShieldAlt } from "react-icons/fa";
 import SidebarWidget from "./SidebarWidget";
 import { useLocale } from "@/lib/useLocale";
 
@@ -29,6 +29,7 @@ export default function AgentSidebar() {
   const businessItems: NavItem[] = [
     { icon: <GridIcon />, name: sw ? "Dashibodi" : "Dashboard", path: "/business-dashboard" },
     { icon: <FaBuilding />, name: sw ? "Biashara Zangu" : "My Businesses", path: "/business-my-businesses" },
+    { icon: <FaCamera />, name: "Rafiki Status", path: "/business-status" },
     { icon: <FaPlus />, name: sw ? "Sajili Biashara" : "Create Business", path: "/business-create" },
     { icon: <FaInfoCircle />, name: sw ? "Maelekezo" : "Instructions", path: "/business-instructions" },
     { icon: <FaShieldAlt />, name: sw ? "Faragha na data" : "Privacy & data", path: "/account/privacy" },

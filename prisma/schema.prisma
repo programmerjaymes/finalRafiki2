@@ -40,6 +40,7 @@ model User {
   referralCode                  String?                @unique
   referredBusinesses            Business[]             @relation("ReferralAgent")
   roleAssignments               UserRoleAssignment[]
+  rafikiStatuses                RafikiStatus[]         @relation("RafikiStatusAuthor")
 
   @@map("users")
 }
@@ -196,6 +197,7 @@ model Business {
   bundleHistory         BusinessBundleHistory[]
   renewalRequests       BusinessRenewalRequest[]
   events                business_events[]
+  rafikiStatuses        RafikiStatus[]
 
   @@index([bundleId], map: "businesses_bundleId_idx")
   @@index([categoryId], map: "businesses_categoryId_idx")
@@ -220,6 +222,25 @@ model BusinessApprovalLog {
   @@index([approvedById], map: "business_approval_logs_approvedById_idx")
   @@index([approvedAt], map: "business_approval_logs_approvedAt_idx")
   @@map("business_approval_logs")
+}
+
+model RafikiStatus {
+  id          String   @id @default(cuid())
+  businessId  String
+  authorId    String
+  imageUrl    String
+  price       Float
+  currency    String   @default("TZS")
+  description String   @db.Text
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  author      User     @relation("RafikiStatusAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt, createdAt])
+  @@index([businessId, createdAt])
+  @@index([authorId])
+  @@map("rafiki_statuses")
 }
 
 model BusinessRegistration {

@@ -149,6 +149,9 @@ export default function Navbar() {
                 <NavLink href="/nearby" active={pathname === '/nearby'}>
                   {messages.nav.nearby}
                 </NavLink>
+                <NavLink href="/rafiki-status" active={pathname === '/rafiki-status'}>
+                  Rafiki Status
+                </NavLink>
                 <NavLink href={registerBusinessLink} active={pathname === '/business-create'}>
                   {messages.nav.registerBusiness}
                 </NavLink>
@@ -268,6 +271,9 @@ export default function Navbar() {
               </MobileNavLink>
               <MobileNavLink href="/nearby" onClick={() => setIsMenuOpen(false)}>
                 {messages.nav.nearby}
+              </MobileNavLink>
+              <MobileNavLink href="/rafiki-status" onClick={() => setIsMenuOpen(false)}>
+                Rafiki Status
               </MobileNavLink>
               <MobileNavLink href={registerBusinessLink} onClick={() => setIsMenuOpen(false)}>
                 {messages.nav.registerBusiness}

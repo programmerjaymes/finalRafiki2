@@ -81,6 +81,7 @@ export async function middleware(request: NextRequest) {
     pathname === '/' ||
     pathname.startsWith('/search') ||
     pathname.startsWith('/nearby') ||
+    pathname.startsWith('/rafiki-status') ||
     isPublicBusinessDetails ||
     pathname.startsWith('/signin') ||
     pathname.startsWith('/signup') ||
@@ -109,12 +110,14 @@ export async function middleware(request: NextRequest) {
       pathname.startsWith('/business-instructions') ||
       pathname.startsWith('/business-create') ||
       pathname.startsWith('/business-my-businesses') ||
+      pathname.startsWith('/business-status') ||
       pathname.startsWith('/businessowner-dashboard') ||
       pathname.startsWith('/account');
 
     const isPublicConsumerRoute =
       pathname.startsWith('/search') ||
       pathname.startsWith('/nearby') ||
+      pathname.startsWith('/rafiki-status') ||
       pathname.startsWith('/terms') ||
       pathname.startsWith('/privacy') ||
       isPublicBusinessDetails;
@@ -152,7 +155,8 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith('/business-dashboard') ||
     pathname.startsWith('/business-instructions') ||
     pathname.startsWith('/business-create') ||
-    pathname.startsWith('/business-my-businesses');
+    pathname.startsWith('/business-my-businesses') ||
+    pathname.startsWith('/business-status');
 
   if (pathname.startsWith('/agent-dashboard') && !hasRole('AGENT')) {
     return NextResponse.redirect(new URL('/signin', request.url));

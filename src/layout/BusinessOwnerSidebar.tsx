@@ -12,6 +12,7 @@ import {
   FaBuilding as BusinessIcon,
   FaPlus as CreateIcon,
   FaShieldAlt as PrivacyIcon,
+  FaCamera as StatusIcon,
 } from 'react-icons/fa';
 import SidebarWidget from "./SidebarWidget";
 import { useLocale } from "@/lib/useLocale";
@@ -46,6 +47,11 @@ const getNavItems = (sw: boolean): NavItem[] => [
     icon: <BusinessIcon />,
     name: sw ? "Biashara Zangu" : "My Businesses",
     path: "/business-my-businesses",
+  },
+  {
+    icon: <StatusIcon />,
+    name: "Rafiki Status",
+    path: "/business-status",
   },
   {
     icon: <PrivacyIcon />,
