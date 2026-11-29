@@ -680,8 +680,13 @@ export async function POST(request: Request) {
         SELECT id FROM users u WHERE id = ${referralAgentId} AND (role::text = 'AGENT' OR EXISTS (SELECT 1 FROM user_role_assignments r WHERE r."userId" = u.id AND r.role = 'AGENT')) AND "referralCode" = ${referralCode.trim().toUpperCase()} LIMIT 1
       `;
       if (!referral) return NextResponse.json({ error: localized('The selected agent and referral code do not match', 'Wakala aliyechaguliwa na msimbo wa rufaa havilingani') }, { status: 400 });
-      const [settings] = await prisma.$queryRaw<Array<{ agentCommissionAmount: number }>>`SELECT "agentCommissionAmount" FROM system_settings WHERE id = 'global' LIMIT 1`;
-      commissionAmount = settings?.agentCommissionAmount || 0;
+      // Agents earn an admin-set % of the customer's paid bundle price (0 for free bundles).
+      const [settings] = await prisma.$queryRaw<Array<{ agentCommissionPercent: number | null }>>`
+        SELECT "agentCommissionPercent" FROM system_settings WHERE id = 'global' LIMIT 1
+      `;
+      const percent = Math.min(100, Math.max(0, settings?.agentCommissionPercent ?? 0));
+      const paidBundlePrice = Math.max(0, Number(bundle.price) || 0);
+      commissionAmount = Math.round(((paidBundlePrice * percent) / 100) * 100) / 100;
     }
 
     // Build business data

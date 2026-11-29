@@ -440,7 +440,7 @@ const BusinessList = ({ variant = 'admin', ownerIdFilter }: BusinessListProps) =
         fetch('/api/regions'),
         fetch('/api/districts'),
         fetch('/api/wards'),
-        fetch('/api/bundles'),
+        fetch('/api/bundles?all=1'),
         fetch('/api/users?limit=500&page=1'),
       ]);
 

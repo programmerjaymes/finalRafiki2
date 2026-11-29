@@ -7,7 +7,7 @@ import { deleteStoredImage } from '@/lib/imageStorage';
 
 export const dynamic = 'force-dynamic';
 
-export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function deleteStatus(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const mobile = await getMobileUser(request);
   const user = mobile || await getUserFromSession(await getServerSession(authOptions));
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -19,3 +19,5 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   await Promise.all([...new Set(status.images)].map(deleteStoredImage));
   return NextResponse.json({ ok: true });
 }
+
+export async function DELETE(request:Request,context:{params:Promise<{id:string}>}){try{return await deleteStatus(request,context)}catch(error){console.error('DELETE /api/rafiki-statuses/[id]:',error);return NextResponse.json({error:'Could not delete the Rafiki status.'},{status:500})}}

@@ -63,7 +63,7 @@ const BundleList = () => {
       // Show loading indicator for long operations
       const loadingToast = toast.loading('Loading Bundles', 'Fetching bundle data...');
       
-      const response = await fetch('/api/bundles');
+      const response = await fetch('/api/bundles?all=1');
       
       // Close loading indicator
       toast.close();

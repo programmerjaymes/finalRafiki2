@@ -7,6 +7,7 @@ import LandingCategoriesCarousel from '@/components/landing/LandingCategoriesCar
 import LandingFeaturedCarousel from '@/components/landing/LandingFeaturedCarousel';
 import NearbyScanPromo from '@/components/landing/NearbyScanPromo';
 import HomeBusinessListings from '@/components/landing/HomeBusinessListings';
+import LandingRafikiStatuses from '@/components/landing/LandingRafikiStatuses';
 import { useLocale } from '@/lib/useLocale';
 import { brandColors } from '@/lib/brandColors';
 
@@ -34,6 +35,7 @@ export default function Home() {
         <div className="w-full max-w-full px-3 sm:px-4 md:px-5 lg:px-6">
           <LandingPromoImages />
           <LandingCategoriesCarousel />
+          <LandingRafikiStatuses />
           <NearbyScanPromo />
           <LandingFeaturedCarousel />
           <HomeBusinessListings />

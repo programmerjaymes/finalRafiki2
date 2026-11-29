@@ -28,8 +28,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ sect
     const [views, clicks, inquiries, usage] = await Promise.all([prisma.business.aggregate({ _sum: { viewCount: true } }), prisma.business.aggregate({ _sum: { clickCount: true } }), prisma.business.aggregate({ _sum: { inquiryCount: true } }), prisma.$queryRaw<Array<{ source: string; people: bigint; signedIn: bigint }>>`SELECT source, COUNT(DISTINCT "installationId")::bigint AS people, COUNT(DISTINCT "userId") FILTER (WHERE "userId" IS NOT NULL)::bigint AS "signedIn" FROM usage_sessions WHERE "lastSeenAt" >= NOW() - INTERVAL '30 days' GROUP BY source`]);
     items = [{ name: 'Business views', value: views._sum.viewCount || 0 }, { name: 'Customer clicks', value: clicks._sum.clickCount || 0 }, { name: 'Customer inquiries', value: inquiries._sum.inquiryCount || 0 }, ...usage.map(row => ({ name: `${row.source} users (last 30 days)`, value: Number(row.people), signedIn: Number(row.signedIn), source: row.source }))];
   } else if (section === 'settings') {
-    const rows = await prisma.$queryRaw<Array<{ approvalSmsNotificationsEnabled: boolean; agentCommissionAmount: number }>>`SELECT "approvalSmsNotificationsEnabled", "agentCommissionAmount" FROM system_settings WHERE id = 'global'`;
-    items = [{ name: 'Approval SMS notifications', value: rows[0]?.approvalSmsNotificationsEnabled ? 'Enabled' : 'Disabled' }, { name: 'Agent commission per business', value: `TZS ${rows[0]?.agentCommissionAmount || 0}` }];
+    const rows = await prisma.$queryRaw<Array<{ approvalSmsNotificationsEnabled: boolean; agentCommissionPercent: number | null }>>`SELECT "approvalSmsNotificationsEnabled", "agentCommissionPercent" FROM system_settings WHERE id = 'global'`;
+    items = [{ name: 'Approval SMS notifications', value: rows[0]?.approvalSmsNotificationsEnabled ? 'Enabled' : 'Disabled' }, { name: 'Agent commission (% of bundle paid)', value: `${rows[0]?.agentCommissionPercent || 0}%` }];
   } else return NextResponse.json({ error: 'Unknown admin section' }, { status: 404 });
   return NextResponse.json(safe({ items }));
 }

@@ -17,7 +17,7 @@ async function currentUser(request: Request) {
 type StatusRow = { id:string; businessId:string; authorId:string; imageUrl:string; images:Array<{id:string;imageUrl:string;sortOrder:number}>|null; price:number; currency:string; description:string; createdAt:Date; expiresAt:Date; businessName:string; businessLogo:string|null; businessPhone:string|null; businessWhatsapp:string|null; businessVerified:boolean; authorName:string; authorImage:string|null };
 function serialize(row:StatusRow) { const images=row.images?.length?row.images:[{id:`${row.id}-primary`,imageUrl:row.imageUrl,sortOrder:0}];return { id:row.id,businessId:row.businessId,authorId:row.authorId,imageUrl:images[0].imageUrl,images,price:row.price,currency:row.currency,description:row.description,createdAt:row.createdAt,expiresAt:row.expiresAt,business:{id:row.businessId,name:row.businessName,logo:row.businessLogo,phone:row.businessPhone,whatsapp:row.businessWhatsapp,isVerified:row.businessVerified},author:{id:row.authorId,name:row.authorName,image:row.authorImage} }; }
 
-export async function GET(request: Request) {
+async function getStatuses(request: Request) {
   const url = new URL(request.url);
   const mine = url.searchParams.get('mine') === 'true';
   const search = (url.searchParams.get('search') || '').trim();
@@ -38,7 +38,9 @@ export async function GET(request: Request) {
   return NextResponse.json({ statuses, businesses, serverTime: new Date().toISOString() }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
-export async function POST(request: Request) {
+export async function GET(request:Request){try{return await getStatuses(request)}catch(error){console.error('GET /api/rafiki-statuses:',error);return NextResponse.json({error:'Could not load Rafiki statuses.'},{status:500})}}
+
+async function createStatus(request: Request) {
   const user = await currentUser(request);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
@@ -65,3 +67,5 @@ export async function POST(request: Request) {
   const [created]=await prisma.$queryRaw<StatusRow[]>`SELECT s.*, COALESCE((SELECT json_agg(json_build_object('id',i.id,'imageUrl',i."imageUrl",'sortOrder',i."sortOrder") ORDER BY i."sortOrder") FROM rafiki_status_images i WHERE i."statusId"=s.id),'[]'::json) AS images, b.name AS "businessName", b.logo AS "businessLogo", b.phone AS "businessPhone", b.whatsapp AS "businessWhatsapp", b."isVerified" AS "businessVerified", u.name AS "authorName", u.image AS "authorImage" FROM rafiki_statuses s JOIN businesses b ON b.id=s."businessId" JOIN users u ON u.id=s."authorId" WHERE s.id=${id}`;
   return NextResponse.json(serialize(created), { status: 201 });
 }
+
+export async function POST(request:Request){try{return await createStatus(request)}catch(error){console.error('POST /api/rafiki-statuses:',error);return NextResponse.json({error:'Could not publish the Rafiki status.'},{status:500})}}

@@ -172,6 +172,13 @@ export default function Navbar() {
             </div>
 
             <div className="hidden md:flex items-center gap-2">
+              <Link
+                href="/rafiki-status"
+                className={`hidden md:inline-flex lg:hidden items-center gap-2 rounded-full border px-4 py-2 text-sm font-bold transition ${pathname === '/rafiki-status' ? 'border-[#fdd00d] bg-[#fdd00d] text-gray-950' : 'border-white/30 bg-white/10 text-white hover:bg-white/20'}`}
+              >
+                <StatusIcon />
+                Status
+              </Link>
               <RefreshButton variant="nav" />
 
               <select
@@ -210,6 +217,15 @@ export default function Navbar() {
             </div>
 
             <div className="flex md:hidden items-center gap-1.5 shrink-0">
+              <Link
+                href="/rafiki-status"
+                className={`relative grid h-11 w-11 place-items-center rounded-xl ring-1 transition ${pathname === '/rafiki-status' ? 'bg-[#fdd00d] text-gray-950 ring-[#fdd00d]' : 'bg-white/10 text-white ring-white/20 hover:bg-white/20'}`}
+                aria-label={locale === 'sw' ? 'Fungua Rafiki Status' : 'Open Rafiki Status'}
+                title="Rafiki Status"
+              >
+                <StatusIcon />
+                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#fdd00d] ring-2 ring-[#8f0e27]" />
+              </Link>
               <RefreshButton variant="nav" className="!px-2.5" />
               <ThemeToggle theme={theme} setTheme={setTheme} />
               <button
@@ -331,6 +347,8 @@ export default function Navbar() {
     </motion.header>
   );
 }
+
+function StatusIcon(){return <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h2l1.2-1.5h4.6L15.5 6h2A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-8Z"/><circle cx="12" cy="12.5" r="3.25"/><path d="M18 3v4M16 5h4"/></svg>}
 
 function ThemeToggle({ theme, setTheme }: { theme?: string; setTheme: (t: string) => void }) {
   return (
