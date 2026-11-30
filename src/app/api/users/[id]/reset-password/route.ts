@@ -5,6 +5,7 @@ import { NextResponse } from 'next/server';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { sendSms } from '@/lib/smsGateway';
+import { sanitizeSmsMessage } from '@/lib/smsMessage';
 import { logApplicationError, recordAudit } from '@/lib/activityLog';
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -23,7 +24,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   let smsSent = false;
   let smsError: string | undefined;
   if (notifyBySms && user.phone) {
-    const message = `Rafiki: Your temporary password is ${temporaryPassword}. Please sign in and change it immediately.`;
+    const message = sanitizeSmsMessage(
+      `Rafiki: Temp password ${temporaryPassword}. Sign in and change it now.`,
+    );
     const result = await sendSms(user.phone, message);
     smsSent = result.success;
     smsError = result.error;

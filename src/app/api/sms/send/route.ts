@@ -6,12 +6,13 @@ import { prisma } from '@/lib/prisma';
 import { sendSms } from '@/lib/smsGateway';
 import { logApplicationError, recordAudit } from '@/lib/activityLog';
 import { formatFullPhone } from '@/lib/phoneNumber';
+import { sanitizeSmsMessage, SMS_SINGLE_SEGMENT_LIMIT } from '@/lib/smsMessage';
 
 export const dynamic = 'force-dynamic';
 
 const requestSchema = z.object({
   recipientIds: z.array(z.string().min(1)).min(1).max(500),
-  message: z.string().trim().min(1).max(1_000),
+  message: z.string().trim().min(1).max(SMS_SINGLE_SEGMENT_LIMIT),
 });
 
 export async function GET() {
@@ -75,7 +76,17 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     await logApplicationError({ level: 'WARN', message: 'SMS dispatch rejected: invalid request payload', route: '/api/sms/send', method: 'POST', statusCode: 400 });
     return NextResponse.json(
-      { error: 'Select at least one recipient and enter a message of up to 1,000 characters.' },
+      {
+        error: `Select at least one recipient and enter a message of up to ${SMS_SINGLE_SEGMENT_LIMIT} characters (no emojis).`,
+      },
+      { status: 400 },
+    );
+  }
+
+  const outboundMessage = sanitizeSmsMessage(parsed.data.message);
+  if (!outboundMessage) {
+    return NextResponse.json(
+      { error: 'Message is empty after removing unsupported characters/emojis.' },
       { status: 400 },
     );
   }
@@ -128,7 +139,7 @@ export async function POST(request: Request) {
     const batch = recipients.slice(index, index + batchSize);
     const batchResults = await Promise.all(
       batch.map(async (recipient) => {
-        const result = await sendSms(recipient.phone, parsed.data.message);
+        const result = await sendSms(recipient.phone, outboundMessage);
         return { recipientKey: recipient.key, recipientId: recipient.recipientId, name: recipient.name, ...result };
       }),
     );
@@ -141,7 +152,7 @@ export async function POST(request: Request) {
       sentById: session.user.id,
       recipientName: result.name,
       phone: result.phone,
-      message: parsed.data.message,
+      message: outboundMessage,
       status: result.success ? 'SENT' : 'FAILED',
       errorMessage: result.error || null,
       gatewaySenderId: result.senderIdUsed || null,

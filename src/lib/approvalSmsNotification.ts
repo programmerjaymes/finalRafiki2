@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { sendSms } from '@/lib/smsGateway';
 import { logApplicationError, recordAudit } from '@/lib/activityLog';
+import { clipSmsPart, sanitizeSmsMessage } from '@/lib/smsMessage';
 
 export async function notifyApprovalAdministrator(business: { id: string; name: string; owner?: { name: string } | null }) {
   try {
@@ -16,7 +17,9 @@ export async function notifyApprovalAdministrator(business: { id: string; name: 
       return;
     }
 
-    const message = `Rafiki: New business "${business.name}" by ${business.owner?.name || 'a business owner'} requires your approval. Sign in to review it.`;
+    const message = sanitizeSmsMessage(
+      `Rafiki: New business ${clipSmsPart(business.name || 'business', 36)} by ${clipSmsPart(business.owner?.name || 'owner', 24)} needs approval. Sign in to review.`,
+    );
     for (const administrator of administrators) {
       if (!administrator.phone) continue;
       try {

@@ -21,6 +21,8 @@ import {
   buildBusinessDecisionMessage,
   type BusinessDecisionLanguage,
 } from '@/lib/businessDecisionMessage';
+import ConfirmDialog from '@/components/common/ConfirmDialog';
+import { buildExpiredBundlePreview } from '@/lib/expiredBundleSms';
 
 interface BusinessImage {
   id: string;
@@ -248,6 +250,13 @@ const BusinessList = ({ variant = 'admin', ownerIdFilter }: BusinessListProps) =
   const [approvalLanguage, setApprovalLanguage] = useState<BusinessDecisionLanguage>('sw');
   const [approvalNotifyOwner, setApprovalNotifyOwner] = useState(true);
   const [approvalSubmitting, setApprovalSubmitting] = useState(false);
+  const [expiryNotifyOpen, setExpiryNotifyOpen] = useState(false);
+  const [expiryNotifyConfirmOpen, setExpiryNotifyConfirmOpen] = useState(false);
+  const [expiryNotifyLanguage, setExpiryNotifyLanguage] =
+    useState<'sw' | 'en'>('sw');
+  const [expiryNotifyCount, setExpiryNotifyCount] = useState(0);
+  const [expiryNotifyLoading, setExpiryNotifyLoading] = useState(false);
+  const [expiryNotifySending, setExpiryNotifySending] = useState(false);
   const [paginationMeta, setPaginationMeta] = useState<PaginationMeta>({
     page: 1,
     limit: 9,
@@ -935,6 +944,60 @@ const BusinessList = ({ variant = 'admin', ownerIdFilter }: BusinessListProps) =
     }
   };
 
+  const openExpiryNotifier = async () => {
+    setExpiryNotifyLoading(true);
+    setExpiryNotifyOpen(true);
+    try {
+      const response = await fetch('/api/businesses/notify-expired', {
+        cache: 'no-store',
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to load expired businesses');
+      }
+      setExpiryNotifyCount(Number(data.notifiableCount || 0));
+    } catch (error) {
+      setExpiryNotifyOpen(false);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : 'Failed to prepare expiry notifier',
+      );
+    } finally {
+      setExpiryNotifyLoading(false);
+    }
+  };
+
+  const sendExpiryNotifier = async () => {
+    setExpiryNotifySending(true);
+    try {
+      const response = await fetch('/api/businesses/notify-expired', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ language: expiryNotifyLanguage }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to send expiry SMS');
+      }
+      toast.success(
+        locale === 'sw'
+          ? `Imetumwa: ${data.sentCount}. Imeshindikana: ${data.failedCount}.`
+          : `Sent: ${data.sentCount}. Failed: ${data.failedCount}.`,
+      );
+      setExpiryNotifyConfirmOpen(false);
+      setExpiryNotifyOpen(false);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : 'Failed to send expiry SMS',
+      );
+    } finally {
+      setExpiryNotifySending(false);
+    }
+  };
+
+  const expiryPreviewMessage = buildExpiredBundlePreview(expiryNotifyLanguage);
+
   const updateBusinessStatus = async (
     business: Business,
     action: 'APPROVE' | 'DISAPPROVE' | 'ACTIVATE' | 'DEACTIVATE',
@@ -1541,6 +1604,32 @@ const BusinessList = ({ variant = 'admin', ownerIdFilter }: BusinessListProps) =
         </div>
       </div>
       
+      {/* Expired bundle SMS notifier */}
+      {!isOwnerPortal && expiryStatus === 'expired' && (
+        <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-bold text-amber-900 dark:text-amber-200">
+                {locale === 'sw'
+                  ? 'Arifa ya vifurushi vilivyoisha'
+                  : 'Expired bundle notifier'}
+              </p>
+              <p className="mt-1 text-sm text-amber-800/90 dark:text-amber-100/80">
+                {locale === 'sw'
+                  ? 'Tuma SMS kwa wamiliki wa biashara zilizoisha kuwaambia walipie ili kuwezesha tena, pamoja na kiungo cha malipo.'
+                  : 'Text owners of expired businesses that they need to pay to reactivate, with a payment link.'}
+              </p>
+            </div>
+            <Button
+              onClick={() => void openExpiryNotifier()}
+              className="shrink-0"
+            >
+              {locale === 'sw' ? 'Tuma arifa' : 'Send notifier'}
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Error Message */}
       {error && (
         <div className="bg-error-500/10 text-error-500 p-4 rounded-md mb-4">
@@ -2510,6 +2599,112 @@ const BusinessList = ({ variant = 'admin', ownerIdFilter }: BusinessListProps) =
           </div>
         )}
       </Modal>
+
+      <Modal
+        isOpen={expiryNotifyOpen}
+        onClose={() => {
+          if (expiryNotifySending) return;
+          setExpiryNotifyOpen(false);
+        }}
+        className="max-w-lg m-4"
+      >
+        <div className="p-6">
+          <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+            {locale === 'sw'
+              ? 'Arifa ya vifurushi vilivyoisha'
+              : 'Expired bundle notifier'}
+          </h3>
+          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+            {expiryNotifyLoading
+              ? locale === 'sw'
+                ? 'Inapakia...'
+                : 'Loading...'
+              : locale === 'sw'
+                ? `SMS itatumwa kwa wamiliki ${expiryNotifyCount} wenye namba za simu.`
+                : `SMS will be sent to ${expiryNotifyCount} owners with phone numbers.`}
+          </p>
+
+          <div className="mt-4">
+            <label className="mb-2 block text-sm font-semibold text-gray-800 dark:text-gray-200">
+              {locale === 'sw' ? 'Lugha ya SMS' : 'SMS language'}
+            </label>
+            <select
+              value={expiryNotifyLanguage}
+              onChange={(event) =>
+                setExpiryNotifyLanguage(
+                  event.target.value === 'en' ? 'en' : 'sw',
+                )
+              }
+              className="h-11 w-full rounded-xl border border-gray-300 px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
+            >
+              <option value="sw">Kiswahili</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+
+          <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800">
+            <p className="text-xs font-bold uppercase tracking-wide text-gray-500">
+              {locale === 'sw' ? 'Ujumbe utakaotumwa' : 'Message preview'}
+            </p>
+            <p className="mt-2 text-sm leading-6 text-gray-800 dark:text-gray-100">
+              {expiryPreviewMessage}
+            </p>
+            <p className="mt-2 text-xs text-gray-500">
+              {expiryPreviewMessage.length}/160{' '}
+              {locale === 'sw' ? 'herufi' : 'characters'}
+            </p>
+          </div>
+
+          <div className="mt-6 flex justify-end gap-3">
+            <Button
+              variant="outline"
+              onClick={() => setExpiryNotifyOpen(false)}
+              disabled={expiryNotifySending}
+            >
+              {locale === 'sw' ? 'Ghairi' : 'Cancel'}
+            </Button>
+            <Button
+              onClick={() => setExpiryNotifyConfirmOpen(true)}
+              disabled={
+                expiryNotifyLoading ||
+                expiryNotifySending ||
+                expiryNotifyCount === 0
+              }
+            >
+              {locale === 'sw' ? 'Endelea kutuma' : 'Continue to send'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={expiryNotifyConfirmOpen}
+        title={
+          locale === 'sw' ? 'Thibitisha kutuma SMS' : 'Confirm sending SMS'
+        }
+        message={
+          locale === 'sw'
+            ? `Tuma arifa hii kwa wamiliki ${expiryNotifyCount} sasa? Huwezi kubatilisha baada ya kutuma.`
+            : `Send this notifier to ${expiryNotifyCount} owners now? This cannot be undone after sending.`
+        }
+        confirmText={
+          expiryNotifySending
+            ? locale === 'sw'
+              ? 'Inatuma...'
+              : 'Sending...'
+            : locale === 'sw'
+              ? 'Tuma sasa'
+              : 'Send now'
+        }
+        cancelText={locale === 'sw' ? 'Ghairi' : 'Cancel'}
+        variant="warning"
+        onClose={() => {
+          if (!expiryNotifySending) setExpiryNotifyConfirmOpen(false);
+        }}
+        onConfirm={() => {
+          if (!expiryNotifySending) void sendExpiryNotifier();
+        }}
+      />
     </div>
   );
 };

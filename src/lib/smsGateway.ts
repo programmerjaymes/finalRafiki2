@@ -1,3 +1,5 @@
+import { sanitizeSmsMessage } from '@/lib/smsMessage';
+
 type SmsGatewayResponse = {
   success?: boolean;
   sentCount?: number;
@@ -37,6 +39,15 @@ function gatewayError(payload: SmsGatewayResponse, status: number) {
 export async function sendSms(phone: string, message: string): Promise<SmsSendResult> {
 
   try {
+    const cleanedMessage = sanitizeSmsMessage(message);
+    if (!cleanedMessage) {
+      return {
+        success: false,
+        phone,
+        error: 'SMS message is empty after removing unsupported characters.',
+      };
+    }
+
     const baseUrl = requiredEnv('SMS_GATEWAY_URL').replace(/\/$/, '');
     const apiKey = requiredEnv('SMS_GATEWAY_API_KEY');
     const businessId = requiredEnv('SMS_GATEWAY_BUSINESS_ID');
@@ -50,7 +61,7 @@ export async function sendSms(phone: string, message: string): Promise<SmsSendRe
       },
       body: JSON.stringify({
         to: phone,
-        message,
+        message: cleanedMessage,
         businessId,
         ...(senderId ? { senderId } : {}),
       }),

@@ -15,6 +15,8 @@ export const brandColors = {
   accent: '#8f0e27',
   accentHover: '#770b20',
   accentSoft: '#b71131',
+  /** Gold highlight (badges, status price chips) */
+  secondary: '#FDD00D',
 
   /** Business cards on home */
   cardHeader:

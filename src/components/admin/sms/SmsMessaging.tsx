@@ -39,10 +39,21 @@ const roleLabels: Record<string, string> = {
   ACCOUNTANT: 'Accountant',
 };
 
+const SMS_LIMIT = 160;
+
+function stripSmsEmojis(value: string) {
+  return value
+    .replace(
+      /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}]/gu,
+      '',
+    )
+    .replace(/\s+/g, ' ');
+}
+
 function smsSegments(message: string) {
   if (!message) return 0;
   const unicode = /[^\u0000-\u007f]/.test(message);
-  const singleLimit = unicode ? 70 : 160;
+  const singleLimit = unicode ? 70 : SMS_LIMIT;
   const multipartLimit = unicode ? 67 : 153;
   return message.length <= singleLimit ? 1 : Math.ceil(message.length / multipartLimit);
 }
@@ -244,17 +255,30 @@ export default function SmsMessaging() {
 
         <section className="h-fit rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900 xl:sticky xl:top-24">
           <h2 className="font-bold text-gray-900 dark:text-white">Compose message</h2>
-          <p className="mt-1 text-sm text-gray-500">Your message is sent separately to every selected user.</p>
+          <p className="mt-1 text-sm text-gray-500">
+            Keep it short for 1 SMS (max {SMS_LIMIT} characters). Emojis are removed.
+          </p>
           <textarea
             value={message}
-            onChange={(event) => setMessage(event.target.value.slice(0, 1000))}
-            rows={8}
-            placeholder="Type your SMS message..."
+            onChange={(event) =>
+              setMessage(stripSmsEmojis(event.target.value).slice(0, SMS_LIMIT))
+            }
+            rows={6}
+            maxLength={SMS_LIMIT}
+            placeholder="Type your SMS message (no emojis)..."
             className="mt-5 w-full resize-none rounded-xl border border-gray-300 bg-transparent p-4 text-sm leading-6 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 dark:border-gray-700 dark:text-white"
           />
           <div className="mt-2 flex items-center justify-between text-xs text-gray-500">
-            <span>{message.length}/1000 characters</span>
-            <span>{segments} segment{segments === 1 ? '' : 's'} per recipient</span>
+            <span>
+              {message.length}/{SMS_LIMIT} characters
+            </span>
+            <span
+              className={
+                segments > 1 ? 'font-semibold text-amber-600 dark:text-amber-400' : ''
+              }
+            >
+              {segments} segment{segments === 1 ? '' : 's'} per recipient
+            </span>
           </div>
 
           <div className="mt-5 grid grid-cols-2 gap-3">
