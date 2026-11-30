@@ -1,18 +1,23 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FiCheck,
+  FiChevronDown,
+  FiEye,
   FiGlobe,
   FiMail,
   FiMapPin,
+  FiMoreHorizontal,
   FiPhone,
   FiRefreshCw,
+  FiSearch,
   FiUser,
   FiX,
 } from "react-icons/fi";
 import toast from "@/utils/toast";
 import { toImageSrc } from "@/lib/imageSrc";
+import DataTable, { type Column } from "@/components/tables/DataTable";
 import {
   buildBusinessDecisionMessage,
   type BusinessDecisionLanguage,
@@ -117,13 +122,15 @@ function PhotoGrid({
 function PendingBusinessCard({
   business,
   onApproved,
+  initialDecision = null,
 }: {
   business: PendingBusiness;
   onApproved: (id: string) => void;
+  initialDecision?: 'APPROVED' | 'DISAPPROVED' | null;
 }) {
   const [approving, setApproving] = useState(false);
   const [disapproving, setDisapproving] = useState(false);
-  const [pendingDecision, setPendingDecision] = useState<'APPROVED' | 'DISAPPROVED' | null>(null);
+  const [pendingDecision, setPendingDecision] = useState<'APPROVED' | 'DISAPPROVED' | null>(initialDecision);
   const [notifyOwner, setNotifyOwner] = useState(true);
   const [disapprovalReason, setDisapprovalReason] = useState("");
   const [messageLanguage, setMessageLanguage] = useState<BusinessDecisionLanguage>("sw");
@@ -143,6 +150,10 @@ function PendingBusinessCard({
   ]
     .filter(Boolean)
     .join(", ");
+
+  useEffect(() => {
+    setPendingDecision(initialDecision);
+  }, [initialDecision]);
 
 
   const openDecision = (decision: 'APPROVED' | 'DISAPPROVED') => {
@@ -504,10 +515,80 @@ function PendingBusinessCard({
   );
 }
 
+function BusinessActions({
+  business,
+  onView,
+  onApprove,
+}: {
+  business: PendingBusiness;
+  onView: (business: PendingBusiness) => void;
+  onApprove: (business: PendingBusiness) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const closeMenu = (event: MouseEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+
+    document.addEventListener("mousedown", closeMenu);
+    return () => document.removeEventListener("mousedown", closeMenu);
+  }, [open]);
+
+  return (
+    <div ref={containerRef} className="relative flex justify-end">
+      <button
+        type="button"
+        onClick={() => setOpen((current) => !current)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Actions for ${business.name}`}
+        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-sm font-medium text-gray-700 shadow-sm transition hover:border-gray-300 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+      >
+        <FiMoreHorizontal className="h-4 w-4" />
+        Actions
+        <FiChevronDown className={`h-3.5 w-3.5 transition ${open ? "rotate-180" : ""}`} />
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-11 z-30 w-44 overflow-hidden rounded-xl border border-gray-200 bg-white p-1.5 shadow-xl dark:border-gray-700 dark:bg-gray-900"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => { setOpen(false); onView(business); }}
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800"
+          >
+            <FiEye className="h-4 w-4 text-gray-400" />
+            View business
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => { setOpen(false); onApprove(business); }}
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10"
+          >
+            <FiCheck className="h-4 w-4" />
+            Approve business
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function PendingBusinessApprovals() {
   const [businesses, setBusinesses] = useState<PendingBusiness[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [search, setSearch] = useState("");
+  const [selectedBusiness, setSelectedBusiness] = useState<PendingBusiness | null>(null);
+  const [initialDecision, setInitialDecision] = useState<'APPROVED' | null>(null);
 
   const fetchPending = useCallback(async (silent = false) => {
     try {
@@ -540,7 +621,108 @@ export default function PendingBusinessApprovals() {
 
   const handleApproved = (id: string) => {
     setBusinesses((prev) => prev.filter((b) => b.id !== id));
+    setSelectedBusiness(null);
+    setInitialDecision(null);
   };
+
+  const openBusiness = useCallback((business: PendingBusiness) => {
+    setInitialDecision(null);
+    setSelectedBusiness(business);
+  }, []);
+
+  const openApproval = useCallback((business: PendingBusiness) => {
+    setInitialDecision('APPROVED');
+    setSelectedBusiness(business);
+  }, []);
+
+  const filteredBusinesses = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    if (!query) return businesses;
+
+    return businesses.filter((business) => [
+      business.name,
+      business.category?.name,
+      business.owner?.name,
+      business.owner?.email,
+      business.phone,
+      business.ward?.name,
+      business.district?.name,
+      business.region?.name,
+    ].some((value) => value?.toLocaleLowerCase().includes(query)));
+  }, [businesses, search]);
+
+  const columns = useMemo<Column<PendingBusiness>[]>(() => [
+    {
+      key: "name",
+      header: "Business",
+      sortable: true,
+      sortFn: (a, b) => a.name.localeCompare(b.name),
+      cell: (business) => {
+        const logo = toImageSrc(business.logo);
+        return (
+          <div className="flex min-w-[220px] items-center gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800">
+              {logo ? <img src={logo} alt="" className="h-full w-full object-cover" /> : <span className="text-base font-bold text-brand-600">{business.name.charAt(0).toUpperCase()}</span>}
+            </div>
+            <div className="min-w-0">
+              <button type="button" onClick={() => openBusiness(business)} className="block max-w-[230px] truncate text-left font-semibold text-gray-900 hover:text-brand-600 dark:text-white dark:hover:text-brand-400">
+                {business.name}
+              </button>
+              <span className="mt-0.5 block text-xs text-gray-500">{business.category?.name || "Uncategorized"}</span>
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: "owner",
+      header: "Owner",
+      sortable: true,
+      sortFn: (a, b) => (a.owner?.name || "").localeCompare(b.owner?.name || ""),
+      cell: (business) => (
+        <div className="min-w-[170px]">
+          <p className="font-medium text-gray-800 dark:text-gray-200">{business.owner?.name || "Unknown"}</p>
+          <p className="mt-0.5 max-w-[210px] truncate text-xs text-gray-500">{business.owner?.email || business.phone || "No contact"}</p>
+        </div>
+      ),
+    },
+    {
+      key: "location",
+      header: "Location",
+      sortable: true,
+      sortFn: (a, b) => (a.region?.name || "").localeCompare(b.region?.name || ""),
+      cell: (business) => (
+        <div className="flex min-w-[160px] items-start gap-2">
+          <FiMapPin className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
+          <span>{[business.ward?.name, business.district?.name, business.region?.name].filter(Boolean).join(", ") || "Not provided"}</span>
+        </div>
+      ),
+    },
+    {
+      key: "bundle",
+      header: "Bundle",
+      sortable: true,
+      sortFn: (a, b) => (a.bundle?.name || "").localeCompare(b.bundle?.name || ""),
+      cell: (business) => <span className="font-medium text-gray-700 dark:text-gray-300">{business.bundle?.name || "N/A"}</span>,
+    },
+    {
+      key: "createdAt",
+      header: "Submitted",
+      sortable: true,
+      sortFn: (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+      cell: (business) => (
+        <div className="min-w-[130px]">
+          <p className="text-gray-700 dark:text-gray-300">{new Date(business.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</p>
+          <span className="mt-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">Pending</span>
+        </div>
+      ),
+    },
+    {
+      key: "actions",
+      header: <span className="ml-auto">Action</span>,
+      cell: (business) => <BusinessActions business={business} onView={openBusiness} onApprove={openApproval} />,
+    },
+  ], [openApproval, openBusiness]);
 
   if (loading) {
     return (
@@ -554,24 +736,27 @@ export default function PendingBusinessApprovals() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-gray-500 dark:text-gray-400">
+    <div className="space-y-5">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
           {businesses.length === 0
             ? "No businesses waiting for approval."
             : `${businesses.length} business${businesses.length === 1 ? "" : "es"} waiting for approval.`}
-        </p>
-        <button
-          type="button"
-          onClick={() => fetchPending(true)}
-          disabled={refreshing}
-          className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700 disabled:opacity-50"
-        >
-          <FiRefreshCw
-            className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-          />
-          Refresh
-        </button>
+          </p>
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">Review the registration details before making a decision.</p>
+        </div>
+        <div className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">
+          <label className="relative block min-w-0 sm:w-72">
+            <span className="sr-only">Search pending businesses</span>
+            <FiSearch className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search businesses..." className="h-10 w-full rounded-lg border border-gray-200 bg-white pl-10 pr-3 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-brand-400 focus:ring-2 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white" />
+          </label>
+          <button type="button" onClick={() => fetchPending(true)} disabled={refreshing} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3.5 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">
+            <FiRefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {businesses.length === 0 ? (
@@ -581,14 +766,23 @@ export default function PendingBusinessApprovals() {
           </p>
         </div>
       ) : (
-        <div className="space-y-6">
-          {businesses.map((business) => (
-            <PendingBusinessCard
-              key={business.id}
-              business={business}
-              onApproved={handleApproved}
-            />
-          ))}
+        <DataTable data={filteredBusinesses} columns={columns} keyExtractor={(business) => business.id} pageSize={10} showPagination className="rounded-xl border-gray-200 shadow-sm dark:border-gray-700" />
+      )}
+
+      {selectedBusiness && (
+        <div className="fixed inset-0 z-[900] overflow-y-auto bg-gray-950/60 p-4 backdrop-blur-sm sm:p-6">
+          <div className="mx-auto max-w-5xl">
+            <div className="mb-3 flex items-center justify-between rounded-xl border border-white/10 bg-gray-900 px-4 py-3 text-white shadow-xl">
+              <div>
+                <p className="font-semibold">Business application</p>
+                <p className="text-xs text-gray-300">Review all submitted information and photos.</p>
+              </div>
+              <button type="button" onClick={() => { setSelectedBusiness(null); setInitialDecision(null); }} aria-label="Close business details" className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-300 hover:bg-white/10 hover:text-white">
+                <FiX className="h-5 w-5" />
+              </button>
+            </div>
+            <PendingBusinessCard business={selectedBusiness} onApproved={handleApproved} initialDecision={initialDecision} />
+          </div>
         </div>
       )}
     </div>
