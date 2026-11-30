@@ -653,6 +653,15 @@ export default function PendingBusinessApprovals() {
 
   const columns = useMemo<Column<PendingBusiness>[]>(() => [
     {
+      key: "serialNumber",
+      header: "S/N",
+      cell: (_business, index) => (
+        <span className="font-semibold tabular-nums text-gray-500 dark:text-gray-400">
+          {index + 1}
+        </span>
+      ),
+    },
+    {
       key: "name",
       header: "Business",
       sortable: true,
@@ -770,18 +779,26 @@ export default function PendingBusinessApprovals() {
       )}
 
       {selectedBusiness && (
-        <div className="fixed inset-0 z-[900] overflow-y-auto bg-gray-950/60 p-4 backdrop-blur-sm sm:p-6">
-          <div className="mx-auto max-w-5xl">
-            <div className="mb-3 flex items-center justify-between rounded-xl border border-white/10 bg-gray-900 px-4 py-3 text-white shadow-xl">
+        <div className="fixed inset-0 z-[900] flex items-center justify-center bg-gray-950/60 p-4 backdrop-blur-sm sm:p-6">
+          <div role="dialog" aria-modal="true" aria-labelledby="business-details-title" className="flex max-h-[calc(100vh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-900 sm:max-h-[calc(100vh-3rem)]">
+            <div className="flex shrink-0 items-center justify-between border-b border-gray-200 bg-gray-900 px-5 py-4 text-white dark:border-gray-700">
               <div>
-                <p className="font-semibold">Business application</p>
+                <p id="business-details-title" className="font-semibold">Business application</p>
                 <p className="text-xs text-gray-300">Review all submitted information and photos.</p>
               </div>
               <button type="button" onClick={() => { setSelectedBusiness(null); setInitialDecision(null); }} aria-label="Close business details" className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-300 hover:bg-white/10 hover:text-white">
                 <FiX className="h-5 w-5" />
               </button>
             </div>
-            <PendingBusinessCard business={selectedBusiness} onApproved={handleApproved} initialDecision={initialDecision} />
+            <div className="min-h-0 flex-1 overflow-y-auto bg-gray-50 p-3 dark:bg-gray-950/40 sm:p-5">
+              <PendingBusinessCard business={selectedBusiness} onApproved={handleApproved} initialDecision={initialDecision} />
+            </div>
+            <div className="flex shrink-0 justify-end border-t border-gray-200 bg-white px-5 py-3 dark:border-gray-700 dark:bg-gray-900">
+              <button type="button" onClick={() => { setSelectedBusiness(null); setInitialDecision(null); }} className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700">
+                <FiX className="h-4 w-4" />
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}
