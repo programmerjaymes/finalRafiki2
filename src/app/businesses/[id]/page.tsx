@@ -18,6 +18,9 @@ import {
 import Navbar from '@/components/landing/Navbar';
 import Footer from '@/components/landing/Footer';
 import BusinessProductCarousel from '@/components/landing/BusinessProductCarousel';
+import BusinessStatusDialog, {
+  type StatusItem,
+} from '@/components/status/BusinessStatusDialog';
 import { brandColors } from '@/lib/brandColors';
 import { resolveBusinessImageSrc } from '@/lib/businessImage';
 import { whatsappChatUrl } from '@/lib/phoneNumber';
@@ -74,6 +77,9 @@ export default function BusinessDetails({
   const [business, setBusiness] = useState<Business | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [statuses, setStatuses] = useState<StatusItem[]>([]);
+  const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+  const [statusPhotos, setStatusPhotos] = useState<string[]>([]);
   const router = useRouter();
 
   const trackClick = (action: string) => {
@@ -114,6 +120,10 @@ export default function BusinessDetails({
           goBack: 'Rudi nyuma',
           call: 'Piga simu',
           chatWhatsapp: 'Wasiliana WhatsApp',
+          statusTitle: 'Rafiki Status',
+          statusSubtitle: 'Ofa na picha za sasa kutoka biashara hii',
+          viewAllStatuses: 'Tazama status zote',
+          liveStatus: 'Hai',
         }
       : {
           back: 'Back to search',
@@ -142,12 +152,21 @@ export default function BusinessDetails({
           goBack: 'Go back',
           call: 'Call now',
           chatWhatsapp: 'Chat on WhatsApp',
+          statusTitle: 'Rafiki Status',
+          statusSubtitle: 'Current offers and photos from this business',
+          viewAllStatuses: 'View all statuses',
+          liveStatus: 'Live',
         };
 
   useEffect(() => {
     async function fetchBusinessData() {
       try {
-        const response = await fetch(`/api/businesses/${id}`);
+        const [response, statusResponse] = await Promise.all([
+          fetch(`/api/businesses/${id}`),
+          fetch(`/api/rafiki-statuses?businessId=${encodeURIComponent(id)}&limit=30`, {
+            cache: 'no-store',
+          }),
+        ]);
         if (!response.ok) {
           setError(response.status === 404 ? labels.notFound : 'Failed to load');
           setLoading(false);
@@ -155,6 +174,19 @@ export default function BusinessDetails({
         }
         const data = await response.json();
         setBusiness(data);
+
+        const statusPayload = await statusResponse.json().catch(() => ({}));
+        const liveStatuses = Array.isArray(statusPayload?.statuses)
+          ? (statusPayload.statuses as StatusItem[])
+          : [];
+        setStatuses(liveStatuses);
+        const photos = liveStatuses.flatMap((status) =>
+          status.images?.length
+            ? status.images.map((image) => image.imageUrl)
+            : [status.imageUrl],
+        );
+        setStatusPhotos(photos.filter(Boolean));
+
         try {
           await fetch(`/api/businesses/${id}/view`, { method: 'POST' });
         } catch {
@@ -214,9 +246,14 @@ export default function BusinessDetails({
 
   const logo = imageSrc(business.logo);
   const hasProductPhotos =
+    statusPhotos.length > 0 ||
     Boolean(business.coverImage) ||
     Boolean(business.images && business.images.length > 0) ||
     Boolean(business.logo);
+  const carouselBusiness = {
+    ...business,
+    statusPhotos,
+  };
   const locationParts = [
     business.street,
     business.ward?.name,
@@ -237,7 +274,7 @@ export default function BusinessDetails({
       <div className="rounded-2xl sm:rounded-3xl overflow-hidden border border-gray-200/90 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl mb-6">
         <div className="relative h-44 sm:h-56 md:h-72 overflow-hidden" style={{ background: brandColors.cardHeader }}>
           <BusinessProductCarousel
-            business={business}
+            business={carouselBusiness}
             className="absolute inset-0 h-full w-full"
             emptyLabel={
               locale === 'sw'
@@ -246,6 +283,20 @@ export default function BusinessDetails({
             }
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent pointer-events-none" />
+          {statuses.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setStatusDialogOpen(true)}
+              className="absolute right-3 top-3 z-20 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold uppercase tracking-wide text-gray-950 shadow-md"
+              style={{ backgroundColor: brandColors.secondary }}
+            >
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#8f0e27] opacity-70" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#8f0e27]" />
+              </span>
+              {labels.liveStatus}
+            </button>
+          )}
           <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-6 flex items-end gap-4">
             <div className="h-16 w-16 sm:h-20 sm:w-20 shrink-0 rounded-2xl border-2 border-white bg-white dark:bg-gray-800 shadow-xl overflow-hidden flex items-center justify-center">
               {logo ? (
@@ -319,6 +370,80 @@ export default function BusinessDetails({
             </button>
           )}
         </div>
+
+        {statuses.length > 0 && (
+          <div className="border-t border-gray-100 p-4 dark:border-gray-800 sm:p-6">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p
+                  className="text-xs font-bold uppercase tracking-[0.16em]"
+                  style={{ color: brandColors.accent }}
+                >
+                  {labels.statusTitle}
+                </p>
+                <h2 className="mt-1 text-lg font-bold text-gray-900 dark:text-white">
+                  {labels.statusSubtitle}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStatusDialogOpen(true)}
+                className="inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:opacity-90"
+                style={{ backgroundColor: brandColors.accent }}
+              >
+                {labels.viewAllStatuses}
+              </button>
+            </div>
+
+            <div className="flex snap-x gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {statuses.map((status) => {
+                const cover =
+                  status.images?.[0]?.imageUrl || status.imageUrl;
+                let priceLabel = `${status.currency} ${Math.round(status.price).toLocaleString()}`;
+                try {
+                  priceLabel = new Intl.NumberFormat('en-TZ', {
+                    style: 'currency',
+                    currency: status.currency,
+                    maximumFractionDigits: 0,
+                  }).format(status.price);
+                } catch {
+                  /* keep fallback */
+                }
+                return (
+                  <button
+                    type="button"
+                    key={status.id}
+                    onClick={() => setStatusDialogOpen(true)}
+                    className="w-[68vw] max-w-[220px] shrink-0 snap-start overflow-hidden rounded-2xl border border-gray-200 bg-gray-50 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-gray-700 dark:bg-gray-800 sm:w-[200px]"
+                  >
+                    <div className="relative aspect-[4/5]">
+                      <img
+                        src={cover}
+                        alt={status.description}
+                        className="h-full w-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+                      <span
+                        className="absolute bottom-3 left-3 rounded-full border-2 border-white/80 px-2.5 py-1 text-xs font-black text-gray-950 shadow-md"
+                        style={{
+                          background:
+                            'linear-gradient(135deg, #FFE566 0%, #FDD00D 40%, #F59E0B 100%)',
+                        }}
+                      >
+                        {priceLabel}
+                      </span>
+                    </div>
+                    <div className="p-3">
+                      <p className="line-clamp-2 text-sm font-semibold text-gray-800 dark:text-gray-100">
+                        {status.description}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div className="p-4 sm:p-6">
           <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-3">{labels.about}</h2>
@@ -495,6 +620,15 @@ export default function BusinessDetails({
           </div>
         </div>
       </div>
+
+      <BusinessStatusDialog
+        open={statusDialogOpen && statuses.length > 0}
+        onClose={() => setStatusDialogOpen(false)}
+        businessId={business.id}
+        businessName={business.name}
+        statuses={statuses}
+        sw={locale === 'sw'}
+      />
     </div>,
   );
 }

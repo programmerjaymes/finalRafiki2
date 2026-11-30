@@ -15,6 +15,7 @@ export type BusinessCardData = {
   logo: string | null;
   coverImage?: string | null;
   images?: BusinessImageRecord[];
+  statusPhotos?: string[];
   category: { name: string; icon?: string | null };
   region?: { name: string | null } | null;
   district?: { name: string | null } | null;
@@ -39,15 +40,25 @@ export default function BusinessListingCard({
     business.district?.name ||
     business.region?.name ||
     unknownLocationLabel;
+  const hasLiveStatus = Boolean(business.statusPhotos?.length);
 
   return (
     <Link
       href={`/businesses/${business.id}`}
       className="group block rounded-xl border border-gray-200/90 dark:border-gray-800 bg-white dark:bg-gray-900 overflow-hidden shadow-sm hover:shadow-lg transition-shadow active:scale-[0.99]"
     >
-      {/* Carousel — always visible, taller on larger screens */}
+      {/* Carousel — status photos preferred when available */}
       <div className="relative h-44 sm:h-52 md:h-56 overflow-hidden">
         <BusinessProductCarousel business={business} className="h-full w-full" />
+
+        {hasLiveStatus && (
+          <span
+            className="absolute top-2 left-2 z-20 inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-gray-950 shadow-md"
+            style={{ backgroundColor: brandColors.secondary }}
+          >
+            Status
+          </span>
+        )}
 
         {distanceKm != null && (
           <span

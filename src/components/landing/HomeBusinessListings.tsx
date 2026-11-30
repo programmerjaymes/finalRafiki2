@@ -23,14 +23,41 @@ export default function HomeBusinessListings() {
     const load = async () => {
       setLoading(true);
       try {
-        const res = await fetch(
-          `/api/businesses?page=1&limit=${HOME_LIMIT}&lean=true&_=${Date.now()}`,
-          { cache: 'no-store' },
-        );
-        const json = await res.json().catch(() => null);
-        if (!res.ok) throw new Error('Failed to load businesses');
+        const [bizRes, statusRes] = await Promise.all([
+          fetch(
+            `/api/businesses?page=1&limit=${HOME_LIMIT}&lean=true&_=${Date.now()}`,
+            { cache: 'no-store' },
+          ),
+          fetch(`/api/rafiki-statuses?limit=60`, { cache: 'no-store' }),
+        ]);
+        const json = await bizRes.json().catch(() => null);
+        const statusJson = await statusRes.json().catch(() => null);
+        if (!bizRes.ok) throw new Error('Failed to load businesses');
+
+        const statusPhotosByBusiness = new Map<string, string[]>();
+        const statuses = Array.isArray(statusJson?.statuses)
+          ? statusJson.statuses
+          : [];
+        for (const status of statuses) {
+          const id = status?.business?.id as string | undefined;
+          if (!id) continue;
+          const photos = (
+            Array.isArray(status.images) && status.images.length
+              ? status.images.map((image: { imageUrl?: string }) => image.imageUrl)
+              : [status.imageUrl]
+          ).filter(Boolean) as string[];
+          const current = statusPhotosByBusiness.get(id) || [];
+          statusPhotosByBusiness.set(id, [...current, ...photos]);
+        }
+
         if (!cancelled) {
-          setBusinesses(Array.isArray(json?.businesses) ? json.businesses : []);
+          const list = Array.isArray(json?.businesses) ? json.businesses : [];
+          setBusinesses(
+            list.map((business: Parameters<typeof BusinessListingCard>[0]['business']) => ({
+              ...business,
+              statusPhotos: statusPhotosByBusiness.get(business.id) || [],
+            })),
+          );
           setTotal(json?.pagination?.total ?? 0);
         }
       } catch (err) {

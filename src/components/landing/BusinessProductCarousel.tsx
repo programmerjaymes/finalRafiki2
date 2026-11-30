@@ -25,7 +25,7 @@ export default function BusinessProductCarousel({
 
   const productImages = useMemo(
     () => businessProductImageSources(business),
-    [business.coverImage, business.images, business.logo],
+    [business.coverImage, business.images, business.logo, business.statusPhotos],
   );
 
   const hasImages = productImages.length > 0;

@@ -5,24 +5,45 @@ import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useLocale } from '@/lib/useLocale';
 import { brandColors } from '@/lib/brandColors';
+import BusinessStatusDialog, {
+  type StatusItem,
+} from '@/components/status/BusinessStatusDialog';
 
 type StatusImage = { id?: string; imageUrl: string; sortOrder?: number };
 
-type LandingStatus = {
-  id: string;
-  imageUrl: string;
+type LandingStatus = StatusItem & {
   images?: StatusImage[];
-  price: number;
-  currency: string;
-  description: string;
-  createdAt?: string;
-  business: {
-    id: string;
-    name: string;
+  business: StatusItem['business'] & {
     logo?: string | null;
     isVerified: boolean;
   };
 };
+
+type BusinessGroup = {
+  business: LandingStatus['business'];
+  statuses: LandingStatus[];
+  slides: Array<{
+    key: string;
+    imageUrl: string;
+    price: number;
+    currency: string;
+    description: string;
+    createdAt?: string;
+  }>;
+};
+
+function formatPostedAt(iso: string | undefined, sw: boolean) {
+  if (!iso) return sw ? 'Imewekwa leo' : 'Posted today';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return sw ? 'Imewekwa leo' : 'Posted today';
+  const formatted = new Intl.DateTimeFormat(sw ? 'sw-TZ' : 'en-GB', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+  return sw ? `Imewekwa ${formatted}` : `Posted ${formatted}`;
+}
 
 function formatPrice(price: number, currency: string) {
   try {
@@ -55,15 +76,98 @@ function logoSrc(logo: string | null | undefined) {
   return `data:image/jpeg;base64,${logo}`;
 }
 
+function BusinessCardCarousel({
+  group,
+  sw,
+  onOpen,
+}: {
+  group: BusinessGroup;
+  sw: boolean;
+  onOpen: () => void;
+}) {
+  const [index, setIndex] = useState(0);
+  const slides = group.slides;
+
+  useEffect(() => {
+    if (slides.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setIndex((current) => (current + 1) % slides.length);
+    }, 3200);
+    return () => window.clearInterval(timer);
+  }, [slides.length]);
+
+  const slide = slides[index] || slides[0];
+  if (!slide) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="w-[72vw] max-w-[250px] shrink-0 snap-start overflow-hidden rounded-2xl border border-white/80 bg-white/90 text-left shadow-[0_12px_30px_-18px_rgba(15,23,42,0.45)] backdrop-blur transition hover:-translate-y-1 hover:shadow-[0_22px_40px_-20px_rgba(143,14,39,0.45)] dark:border-white/10 dark:bg-gray-900/90 sm:w-[230px]"
+    >
+      <div className="relative aspect-[4/5] overflow-hidden bg-gray-100 dark:bg-gray-800">
+        {slides.map((item, i) => (
+          <img
+            key={item.key}
+            src={item.imageUrl}
+            alt={item.description}
+            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${
+              i === index ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+        ))}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+
+        <span className="absolute right-2.5 top-2.5 rounded-full bg-black/60 px-2 py-1 text-[10px] font-bold text-white backdrop-blur-sm">
+          {slides.length} {sw ? 'picha' : slides.length === 1 ? 'photo' : 'photos'}
+        </span>
+
+        <span className="absolute left-2.5 top-2.5 rounded-full bg-white/90 px-2 py-1 text-[10px] font-bold text-gray-800 shadow-sm backdrop-blur-sm dark:bg-black/55 dark:text-white">
+          {timeAgo(slide.createdAt, sw)}
+        </span>
+
+        <div className="absolute inset-x-0 bottom-0 p-3.5">
+          <strong
+            className="inline-flex rounded-full border-2 border-white/80 px-3.5 py-1.5 text-sm font-black text-gray-950 shadow-lg"
+            style={{
+              background:
+                'linear-gradient(135deg, #FFE566 0%, #FDD00D 40%, #F59E0B 100%)',
+              boxShadow:
+                '0 8px 20px -6px rgba(245, 158, 11, 0.65), 0 0 0 1px rgba(143, 14, 39, 0.12)',
+            }}
+          >
+            {formatPrice(slide.price, slide.currency)}
+          </strong>
+          <h3 className="mt-2 truncate text-[15px] font-extrabold text-white">
+            {group.business.name}
+            {group.business.isVerified && (
+              <span className="ml-1 inline-flex align-middle text-[#7dd3fc]" aria-label="Verified">
+                ✓
+              </span>
+            )}
+          </h3>
+          <p className="mt-0.5 line-clamp-2 text-xs leading-4 text-white/85">
+            {slide.description}
+          </p>
+          <p className="mt-1.5 text-[11px] font-semibold text-white/80">
+            {formatPostedAt(slide.createdAt, sw)}
+          </p>
+        </div>
+      </div>
+    </button>
+  );
+}
+
 export default function LandingRafikiStatuses() {
   const locale = useLocale();
   const sw = locale === 'sw';
   const [statuses, setStatuses] = useState<LandingStatus[]>([]);
   const [loading, setLoading] = useState(true);
+  const [dialogBusinessId, setDialogBusinessId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    fetch('/api/rafiki-statuses?limit=10', { cache: 'no-store' })
+    fetch('/api/rafiki-statuses?limit=60', { cache: 'no-store' })
       .then(async (response) => {
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload.error || 'Unable to load statuses');
@@ -82,16 +186,42 @@ export default function LandingRafikiStatuses() {
     };
   }, []);
 
-  const storyBusinesses = useMemo(() => {
-    const seen = new Set<string>();
-    const out: LandingStatus[] = [];
+  const businessGroups = useMemo(() => {
+    const map = new Map<string, BusinessGroup>();
     for (const status of statuses) {
-      if (seen.has(status.business.id)) continue;
-      seen.add(status.business.id);
-      out.push(status);
+      const photos =
+        status.images?.length
+          ? status.images
+          : [{ id: `${status.id}-primary`, imageUrl: status.imageUrl }];
+      const slides = photos
+        .filter((photo) => Boolean(photo.imageUrl))
+        .map((photo, index) => ({
+          key: `${status.id}-${photo.id || index}`,
+          imageUrl: photo.imageUrl,
+          price: status.price,
+          currency: status.currency,
+          description: status.description,
+          createdAt: status.createdAt,
+        }));
+
+      const existing = map.get(status.business.id);
+      if (existing) {
+        existing.statuses.push(status);
+        existing.slides.push(...slides);
+      } else {
+        map.set(status.business.id, {
+          business: status.business,
+          statuses: [status],
+          slides: [...slides],
+        });
+      }
     }
-    return out.slice(0, 10);
+    return Array.from(map.values());
   }, [statuses]);
+
+  const dialogGroup = businessGroups.find(
+    (group) => group.business.id === dialogBusinessId,
+  );
 
   const copy = {
     eyebrow: 'Rafiki Status',
@@ -101,7 +231,6 @@ export default function LandingRafikiStatuses() {
       : 'See offers, prices, and photos from local businesses — each post lasts 24 hours.',
     viewAll: sw ? 'Ona zote' : 'View all',
     live: sw ? 'Hai' : 'Live',
-    photos: sw ? 'picha' : 'photos',
     emptyTitle: sw ? 'Bado hakuna status leo' : 'No statuses yet today',
     emptyDesc: sw
       ? 'Biashara zinapochapisha ofa mpya, zitaonekana hapa.'
@@ -186,7 +315,7 @@ export default function LandingRafikiStatuses() {
                 ))}
               </div>
               <div className="flex gap-3 overflow-hidden">
-                {Array.from({ length: 4 }).map((_, i) => (
+                {Array.from({ length: 3 }).map((_, i) => (
                   <div
                     key={i}
                     className="h-64 w-[70vw] max-w-[240px] shrink-0 animate-pulse rounded-2xl bg-gray-200/80 dark:bg-gray-800"
@@ -194,7 +323,7 @@ export default function LandingRafikiStatuses() {
                 ))}
               </div>
             </div>
-          ) : statuses.length === 0 ? (
+          ) : businessGroups.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#8f0e27]/25 bg-white/60 px-6 py-10 text-center dark:border-[#fdd00d]/25 dark:bg-white/5">
               <div
                 className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-lg"
@@ -231,18 +360,19 @@ export default function LandingRafikiStatuses() {
           ) : (
             <div className="space-y-4">
               <div className="flex snap-x gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                {storyBusinesses.map((status, index) => {
-                  const logo = logoSrc(status.business.logo);
+                {businessGroups.map((group, index) => {
+                  const logo = logoSrc(group.business.logo);
                   return (
                     <motion.div
-                      key={status.business.id}
+                      key={group.business.id}
                       initial={{ opacity: 0, scale: 0.9 }}
                       whileInView={{ opacity: 1, scale: 1 }}
                       viewport={{ once: true }}
                       transition={{ delay: index * 0.04, duration: 0.3 }}
                     >
-                      <Link
-                        href={`/businesses/${status.business.id}`}
+                      <button
+                        type="button"
+                        onClick={() => setDialogBusinessId(group.business.id)}
                         className="group flex w-[4.5rem] shrink-0 snap-start flex-col items-center gap-1.5"
                       >
                         <span
@@ -264,82 +394,50 @@ export default function LandingRafikiStatuses() {
                                 className="flex h-full w-full items-center justify-center text-lg font-black text-white"
                                 style={{ backgroundColor: brandColors.accent }}
                               >
-                                {status.business.name.charAt(0).toUpperCase()}
+                                {group.business.name.charAt(0).toUpperCase()}
                               </span>
                             )}
                           </span>
                         </span>
                         <span className="w-full truncate text-center text-[11px] font-semibold text-gray-700 dark:text-gray-300">
-                          {status.business.name}
+                          {group.business.name}
                         </span>
-                      </Link>
+                      </button>
                     </motion.div>
                   );
                 })}
               </div>
 
               <div className="flex snap-x gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-4">
-                {statuses.map((status, index) => {
-                  const images = status.images?.length
-                    ? status.images
-                    : [{ imageUrl: status.imageUrl }];
-                  const cover = images[0]?.imageUrl || status.imageUrl;
-                  const count = images.length;
-
-                  return (
-                    <motion.article
-                      key={status.id}
-                      initial={{ opacity: 0, y: 12 }}
-                      whileInView={{ opacity: 1, y: 0 }}
-                      viewport={{ once: true }}
-                      transition={{ delay: Math.min(index * 0.05, 0.25), duration: 0.35 }}
-                      className="w-[72vw] max-w-[250px] shrink-0 snap-start overflow-hidden rounded-2xl border border-white/80 bg-white/90 shadow-[0_12px_30px_-18px_rgba(15,23,42,0.45)] backdrop-blur transition hover:-translate-y-1 hover:shadow-[0_22px_40px_-20px_rgba(143,14,39,0.45)] dark:border-white/10 dark:bg-gray-900/90 sm:w-[230px]"
-                    >
-                      <Link href={`/businesses/${status.business.id}`} className="block">
-                        <div className="relative aspect-[4/5] overflow-hidden bg-gray-100 dark:bg-gray-800">
-                          <img
-                            src={cover}
-                            alt={status.description}
-                            className="h-full w-full object-cover transition duration-500 hover:scale-105"
-                          />
-                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
-
-                          {count > 1 && (
-                            <span className="absolute right-2.5 top-2.5 rounded-full bg-black/60 px-2 py-1 text-[10px] font-bold text-white backdrop-blur-sm">
-                              {count} {copy.photos}
-                            </span>
-                          )}
-
-                          <span className="absolute left-2.5 top-2.5 rounded-full bg-white/90 px-2 py-1 text-[10px] font-bold text-gray-800 shadow-sm backdrop-blur-sm dark:bg-black/55 dark:text-white">
-                            {timeAgo(status.createdAt, sw)}
-                          </span>
-
-                          <div className="absolute inset-x-0 bottom-0 p-3.5">
-                            <strong className="inline-flex rounded-full bg-[#fdd00d] px-3 py-1.5 text-sm font-black text-gray-950 shadow-md">
-                              {formatPrice(status.price, status.currency)}
-                            </strong>
-                            <h3 className="mt-2 truncate text-[15px] font-extrabold text-white">
-                              {status.business.name}
-                              {status.business.isVerified && (
-                                <span className="ml-1 inline-flex align-middle text-[#7dd3fc]" aria-label="Verified">
-                                  ✓
-                                </span>
-                              )}
-                            </h3>
-                            <p className="mt-0.5 line-clamp-2 text-xs leading-4 text-white/85">
-                              {status.description}
-                            </p>
-                          </div>
-                        </div>
-                      </Link>
-                    </motion.article>
-                  );
-                })}
+                {businessGroups.map((group, index) => (
+                  <motion.div
+                    key={group.business.id}
+                    initial={{ opacity: 0, y: 12 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ delay: Math.min(index * 0.05, 0.25), duration: 0.35 }}
+                  >
+                    <BusinessCardCarousel
+                      group={group}
+                      sw={sw}
+                      onOpen={() => setDialogBusinessId(group.business.id)}
+                    />
+                  </motion.div>
+                ))}
               </div>
             </div>
           )}
         </div>
       </motion.div>
+
+      <BusinessStatusDialog
+        open={Boolean(dialogGroup)}
+        onClose={() => setDialogBusinessId(null)}
+        businessId={dialogGroup?.business.id || ''}
+        businessName={dialogGroup?.business.name || ''}
+        statuses={dialogGroup?.statuses || []}
+        sw={sw}
+      />
     </section>
   );
 }

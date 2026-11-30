@@ -23,6 +23,7 @@ interface BusinessWithCategory extends Business {
   region: {
     name: string;
   };
+  statusPhotos?: string[];
 }
 
 interface BusinessResponse {
@@ -103,18 +104,41 @@ function SearchResults() {
       params.append('lean', 'true');
       params.append('_', Date.now().toString());
 
-      const response = await fetch(`/api/businesses?${params.toString()}`, {
-        cache: 'no-store',
-      });
+      const [response, statusResponse] = await Promise.all([
+        fetch(`/api/businesses?${params.toString()}`, {
+          cache: 'no-store',
+        }),
+        fetch('/api/rafiki-statuses?limit=60', { cache: 'no-store' }),
+      ]);
       if (!response.ok) {
         throw new Error('Failed to fetch businesses');
       }
       
       const data: BusinessResponse = await response.json();
-      
+      const statusPayload = await statusResponse.json().catch(() => ({}));
+      const statusPhotosByBusiness = new Map<string, string[]>();
+      for (const status of Array.isArray(statusPayload?.statuses) ? statusPayload.statuses : []) {
+        const businessId = status?.business?.id as string | undefined;
+        if (!businessId) continue;
+        const photos = (
+          Array.isArray(status.images) && status.images.length
+            ? status.images.map((image: { imageUrl?: string }) => image.imageUrl)
+            : [status.imageUrl]
+        ).filter(Boolean) as string[];
+        statusPhotosByBusiness.set(businessId, [
+          ...(statusPhotosByBusiness.get(businessId) || []),
+          ...photos,
+        ]);
+      }
+
       // Extract businesses array from response or use empty array as fallback
       const businessesData = data.businesses || [];
-      setBusinesses(Array.isArray(businessesData) ? businessesData : []);
+      setBusinesses(
+        (Array.isArray(businessesData) ? businessesData : []).map((business) => ({
+          ...business,
+          statusPhotos: statusPhotosByBusiness.get(business.id) || [],
+        })),
+      );
       setTotalPages(data.pagination?.pages || 1);
       setTotalResults(data.pagination?.total || 0);
     } catch (err) {

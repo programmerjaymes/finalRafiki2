@@ -27,10 +27,15 @@ export type BusinessImageSource = {
   logo?: string | null;
   coverImage?: string | null;
   images?: BusinessImageRecord[];
+  /** Live Rafiki Status photos — preferred in listing carousels when present. */
+  statusPhotos?: string[];
 };
 
-/** Ordered product photo URLs for carousels (cover → gallery → logo). */
+/** Ordered product photo URLs for carousels (status → cover → gallery → logo). */
 export function businessProductImageSources(business: BusinessImageSource): string[] {
+  if (business.statusPhotos?.length) {
+    return business.statusPhotos.filter(Boolean);
+  }
   const imgs: string[] = [];
   if (business.coverImage) imgs.push(business.coverImage);
   if (business.images?.length) {
